@@ -1,0 +1,35 @@
+name: CPU checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install -e ".[test,media,http,hybrid]"
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Check code and package
+        run: |
+          ruff check longscope tests examples results
+          python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Test and verify examples
+        run: |
+          python -m unittest discover -s tests -v
+          longscope calibrate examples/development.json --budget 0.5
+          python examples/search.py --help
+          python results/verify.py

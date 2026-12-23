@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "longscope"
+version = "0.1.0"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+description = "Temporal video retrieval and budgeted vision-language reranking"
+requires-python = ">=3.11"
+
+[project.scripts]
+longscope = "longscope.__main__:main"
+
+[project.optional-dependencies]
+test = ["ruff>=0.11"]
+hybrid = ["faiss-cpu>=1.9", "rank-bm25==0.2.2"]
+media = ["numpy>=1.26", "Pillow>=10", "av>=14", "imageio-ffmpeg>=0.6"]
+http = ["fastapi>=0.115,<1", "uvicorn>=0.32", "httpx>=0.28", "anyio>=4"]
+models = [
+    "torch==2.9.0", "torchvision==0.24.0", "transformers==4.57.6",
+    "qwen-vl-utils==0.0.14", "peft==0.18.0", "accelerate==1.12.0",
+    "numpy>=1.26", "Pillow>=10"
+]
+tower = ["deepspeed==0.20.2", "flash-attn==2.8.3"]
+
+[tool.setuptools.packages.find]
+include = ["longscope*"]
