@@ -1,60 +1,58 @@
-# LongScope
+<h1 align="center">LongScope</h1>
+<p align="center"><strong>Multimodal representation learning and temporal grounding for long videos</strong></p>
+<p align="center">
+  <a href="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml"><img alt="CPU checks" src="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-357769"></a>
+</p>
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#natural-video-gallery">Index videos</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#serve-and-retrieve-a-clip">Search API</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#train-the-7b-reranker">Training</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-**Multimodal representation learning and temporal grounding for long videos**
+LongScope searches a video collection with a sentence. It returns the source video, start and end times, and a playable MP4 of the matching event.
 
-[简体中文](README.zh-CN.md) · [Build a gallery](docs/USAGE.md#natural-video-gallery) · [Train the reranker](docs/USAGE.md#train-the-7b-reranker) · [Run the service](docs/USAGE.md#serve-and-retrieve-a-clip)
+## Find a moment
 
-> **“The cyclist stops to talk to someone.”**<br>
-> A bicycle might be visible for the entire video. The useful clip starts when the rider stops.
+A cyclist rides through an intersection and then stops to talk. A search for a bicycle could match either scene. To distinguish the actions, the reranker reads the query alongside a sequence of frames from each candidate.
 
-LongScope searches a video collection with a sentence and returns the source, start and end times, and a playable MP4. A dual encoder finds plausible windows. When the top matches are close, a vision-language model compares the query with frames from each candidate.
+[Build a local index and start the service](docs/USAGE.md), then run this example from the repository root.
 
-```mermaid
-flowchart LR
-    V[Source videos] --> I[Multi-scale windows]
-    I --> R[Vector search]
-    Q[Text query] --> R
-    R --> D{Close match?}
-    D -->|Small score gap| X[Joint reranking]
-    D -->|Clear lead| T[Time interval]
-    X --> T
-    T --> C[MP4 clip]
+```python
+from pathlib import Path
+from examples.search import search
+
+result = search("The cyclist stops to talk to someone.", output=Path("clip.mp4"))
+match = result["match"]
+print(match["video_id"], match["start"], match["end"])
 ```
 
-## Try the routing policy
+Omit `output` to inspect the timestamps alone. The client writes the clip to a new file and refuses to overwrite an existing one.
 
-From the repository root, run the CPU example with Python 3.11+. The example uses synthetic scores and needs no model weights.
+## Try the ranking policy on CPU
+
+These commands use synthetic scores. All you need is Python 3.11+.
 
 ```bash
 python -m longscope demo
 python -m longscope calibrate examples/development.json
 ```
 
-Inspect which queries trigger reranking and when the winner changes. To search real footage, follow the [setup guide](docs/USAGE.md) to index local videos, calibrate the policy and start the server. Then run the client in another terminal.
+In the first example, two windows score almost equally and reranking promotes the runner-up. In the second, a clear lead lets the system skip the reranker. The calibration command shows how to select a fusion weight and a score-gap threshold using development queries.
 
-```bash
-python examples/search.py "The cyclist stops to talk to someone." --mode cascade --output clip.mp4
-```
+## Search modes
 
-Omit `--output` to inspect the match without downloading a clip. Use `coarse` to examine retrieval alone, or compare `serial` and `batch` on the same candidate set.
+| Mode | What to inspect |
+| --- | --- |
+| `coarse` | Which window does the dual encoder rank first? |
+| `serial` | Which clip does the vision-language model prefer when scoring candidates individually? |
+| `batch` | Does scoring the same windows in one batch preserve the ranking? |
+| `cascade` | Which queries trigger reranking when the decision depends on the retrieval gap? |
 
-## How the model separates similar moments
+## Training and implementation
 
-| Decision | Method | Code |
-| --- | --- | --- |
-| Which windows could match? | Pool temporal features at several scales and compare normalized text and video embeddings. | [Gallery](longscope/gallery.py) · [Optional transcript fusion](longscope/hybrid.py) |
-| Which action fits the query? | Train a LoRA cross-encoder with both pairwise ordering and pointwise relevance. Include plausible moments from the same video as hard negatives. | [Training](longscope/train_reranker.py) · [Scoring](longscope/reranker.py) |
-| When is another model call useful? | Calibrate the score gap on development queries. Fuse retrieval scores with the model’s Yes–No logit margin. | [Ranking policy](longscope/ranking.py) |
-| What does the user see? | Sample frames by presentation time, then cut the selected interval from the source with FFmpeg. | [Video I/O](longscope/video.py) · [Local service](longscope/service.py) |
+- **[Video representations](longscope/tower/train.py)** · Train a dual encoder with Matryoshka embeddings, cross-device negatives and gradient caching. The [gallery example](longscope/gallery.py) uses a frozen base encoder and runs independently.
+- **[Temporal ranking](longscope/train_reranker.py)** · Train on similar actions from the same video and hard negatives from other sources. Combine pairwise ranking with pointwise relevance.
+- **[Score fusion](longscope/ranking.py)** · Adjust retrieval scores using the Yes–No logit margin. For spoken content, try [hybrid retrieval over transcripts](longscope/hybrid.py).
+- **[Clip extraction](longscope/video.py)** · Sample frames by presentation time and trim the source video with FFmpeg. The [media test](tests/test_media.py) requests and decodes an MP4.
 
-The [dual-encoder training recipe](longscope/tower/train.py) supports Matryoshka embeddings, cross-device negatives and gradient caching. The search example uses the base embedding model. You can run it independently of tower training.
-
-## Development
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-[Optional dependencies and tests](docs/USAGE.md#first-run-on-cpu) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
-
-Use your own videos and checkpoints. Third-party models and media retain their respective licenses.
+[Dependencies and tests](docs/USAGE.md#first-run-on-cpu) · [Apache-2.0](LICENSE) · Bring your own videos and model weights.
