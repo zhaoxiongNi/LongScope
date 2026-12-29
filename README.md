@@ -1,11 +1,6 @@
 <h1 align="center">LongScope</h1>
 <p align="center"><strong>Multimodal representation learning and temporal grounding for long videos</strong></p>
 <p align="center">
-  <a href="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml"><img alt="CPU checks" src="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml/badge.svg?branch=main"></a>
-  <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white"></a>
-  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-357769"></a>
-</p>
-<p align="center">
   <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#natural-video-gallery">Index videos</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#serve-and-retrieve-a-clip">Search API</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#train-the-7b-reranker">Training</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 

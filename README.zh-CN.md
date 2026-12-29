@@ -1,11 +1,6 @@
 <h1 align="center">LongScope</h1>
 <p align="center"><strong>长视频多模态表征与时序定位引擎</strong></p>
 <p align="center">
-  <a href="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml"><img alt="CPU checks" src="https://github.com/zhaoxiongNi/LongScope/actions/workflows/test.yml/badge.svg?branch=main"></a>
-  <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white"></a>
-  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-357769"></a>
-</p>
-<p align="center">
   <a href="README.md">English</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#natural-video-gallery">视频建库</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#serve-and-retrieve-a-clip">检索接口</a> &nbsp;·&nbsp; <a href="docs/USAGE.md#train-the-7b-reranker">模型训练</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">参与开发</a>
 </p>
 
