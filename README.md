@@ -6,48 +6,33 @@
 
 LongScope searches a video collection with a sentence. It returns the source video, start and end times, and a playable MP4 of the matching event.
 
-## Find a moment
+## Search a video collection
 
-A cyclist rides through an intersection and then stops to talk. A search for a bicycle could match either scene. To distinguish the actions, the reranker reads the query alongside a sequence of frames from each candidate.
-
-[Build a local index and start the service](docs/USAGE.md), then run this example from the repository root.
-
-```python
-from pathlib import Path
-from examples.search import search
-
-result = search("The cyclist stops to talk to someone.", output=Path("clip.mp4"))
-match = result["match"]
-print(match["video_id"], match["start"], match["end"])
-```
-
-Omit `output` to inspect the timestamps alone. The client writes the clip to a new file and refuses to overwrite an existing one.
-
-## Try the ranking policy on CPU
-
-These commands use synthetic scores. All you need is Python 3.11+.
+Prepare a [video catalog](docs/USAGE.md#natural-video-gallery) and development queries, then run in Bash.
 
 ```bash
-python -m longscope demo
-python -m longscope calibrate examples/development.json
+python -m pip install -e ".[media,http,models]"
+gallery=(--catalog data/catalog.json --index gallery.npz --embedding models/Qwen3-VL-Embedding-2B)
+python -m longscope build "${gallery[@]}"
+python -m longscope score-dev "${gallery[@]}" --reranker models/reranker --queries data/dev.json --output scores.json
+python -m longscope calibrate scores.json --budget 0.5 > policy.json
+python -m longscope serve "${gallery[@]}" --reranker models/reranker --policy policy.json
 ```
 
-In the first example, two windows score almost equally and reranking promotes the runner-up. In the second, a clear lead lets the system skip the reranker. The calibration command shows how to select a fusion weight and a score-gap threshold using development queries.
+Search and export a clip from a second terminal.
 
-## Search modes
+```bash
+python examples/search.py "The cyclist stops to talk to someone." --mode cascade --output clip.mp4
+```
 
-| Mode | What to inspect |
-| --- | --- |
-| `coarse` | Which window does the dual encoder rank first? |
-| `serial` | Which clip does the vision-language model prefer when scoring candidates individually? |
-| `batch` | Does scoring the same windows in one batch preserve the ranking? |
-| `cascade` | Which queries trigger reranking when the decision depends on the retrieval gap? |
+## Temporal selection
 
-## Training and implementation
+After indexing, train the window selector on [labeled event boundaries](docs/USAGE.md#temporal-candidate-selection).
 
-- **[Video representations](longscope/tower/train.py)** · Train a dual encoder with Matryoshka embeddings, cross-device negatives and gradient caching. The [gallery example](longscope/gallery.py) uses a frozen base encoder and runs independently.
-- **[Temporal ranking](longscope/train_reranker.py)** · Train on similar actions from the same video and hard negatives from other sources. Combine pairwise ranking with pointwise relevance.
-- **[Score fusion](longscope/ranking.py)** · Adjust retrieval scores using the Yes–No logit margin. For spoken content, try [hybrid retrieval over transcripts](longscope/hybrid.py).
-- **[Clip extraction](longscope/video.py)** · Sample frames by presentation time and trim the source video with FFmpeg. The [media test](tests/test_media.py) requests and decodes an MP4.
+```bash
+python -m longscope train-timing "${gallery[@]}" --queries data/train.json --output timing.pt
+```
 
-[Dependencies and tests](docs/USAGE.md#first-run-on-cpu) · [Apache-2.0](LICENSE) · Bring your own videos and model weights.
+Add `--timing timing.pt` to both `score-dev` and `serve`, write scores to a new file, then recalibrate and load the new policy.
+
+[Dual encoder](longscope/tower/train.py) · [Temporal selector](longscope/temporal.py) · [Reranker](longscope/train_reranker.py) · [Hybrid search](longscope/hybrid.py) · [Clip export](longscope/video.py) · [Apache-2.0](LICENSE)

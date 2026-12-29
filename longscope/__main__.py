@@ -26,11 +26,12 @@ def main():
     cal = sub.add_parser("calibrate", help="Fit on scored development queries")
     cal.add_argument("rows", type=Path)
     cal.add_argument("--budget", type=float, default=0.5)
-    for name in ("build", "score-dev", "serve"):
+    for name in ("build", "train-timing", "score-dev", "serve"):
         cmd = sub.add_parser(
             name,
             help={
                 "build": "Index videos",
+                "train-timing": "Fit a temporal candidate selector",
                 "score-dev": "Score labeled development queries",
                 "serve": "Start local HTTP search",
             }[name],
@@ -38,7 +39,12 @@ def main():
         cmd.add_argument("--catalog", type=Path, required=True)
         cmd.add_argument("--index", type=Path, required=True)
         cmd.add_argument("--embedding", type=Path, required=True)
-        if name != "build":
+        if name == "train-timing":
+            cmd.add_argument("--queries", type=Path, required=True)
+            cmd.add_argument("--output", type=Path, required=True)
+            cmd.add_argument("--epochs", type=int, default=12)
+        if name in ("score-dev", "serve"):
+            cmd.add_argument("--timing", type=Path, help="Temporal selector checkpoint")
             cmd.add_argument("--reranker", type=Path, required=True)
             cmd.add_argument(
                 "--adapter", type=Path, help="Omit to score with the unadapted model"
@@ -59,6 +65,10 @@ def main():
         from .gallery import build
 
         build(args)
+    elif args.cmd == "train-timing":
+        from .temporal import train
+
+        train(args)
     elif args.cmd == "score-dev":
         from .service import score_dev
 

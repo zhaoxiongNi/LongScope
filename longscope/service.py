@@ -35,7 +35,7 @@ class Engine:
         started = perf_counter()
         vector = self.encoder.query(query)
         encoded = perf_counter()
-        windows, prior = self.gallery.recall(vector)
+        windows, prior = self.gallery.recall(vector, query)
         recalled = perf_counter()
         times = {
             "encode": encoded - started,

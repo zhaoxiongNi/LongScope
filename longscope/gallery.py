@@ -105,7 +105,9 @@ def build(args):
 
 
 class Gallery:
-    def __init__(self, videos, dense):
+    def __init__(self, videos, dense, *, temporal=False):
+        self.units = dense if temporal else None
+        self.timing = None
         self.videos = videos
         self.ids = list(videos)
         if dense.shape != (len(videos), 24, 2048):
@@ -125,11 +127,44 @@ class Gallery:
                 or str(data["embedding"]) != snapshot_id(args.embedding)
             ):
                 raise ValueError("Catalog or model changed. Rebuild the index.")
-            return cls(videos, data["dense"])
+            checkpoint = getattr(args, "timing", None)
+            gallery = cls(
+                videos,
+                data["dense"],
+                temporal=checkpoint is not None
+                or getattr(args, "cmd", None) == "train-timing",
+            )
+            gallery.embedding = str(data["embedding"])
+        if checkpoint is not None:
+            from .temporal import restore
 
-    def recall(self, query):
+            gallery.timing = restore(checkpoint, gallery.embedding)
+        return gallery
+
+    def candidates(self, query, count):
         scores = self.matrix @ normalize(query)
-        indices = np.argsort(-scores, kind="stable")[:5]
+        return scores, np.argsort(-scores, kind="stable")[:count]
+
+    def window_features(self, query, text, scores, indices):
+        from .temporal import features
+
+        if not text.strip() or self.units is None:
+            raise ValueError(
+                "Temporal selection requires query text and frame features"
+            )
+        durations = np.array([v[1] for v in self.videos.values()])
+        return features(
+            self.units, query, indices, scores[indices], durations, len(text.split())
+        )
+
+    def recall(self, query, text=""):
+        scores, indices = self.candidates(query, 20 if self.timing is not None else 5)
+        if self.timing is not None:
+            from .temporal import select
+
+            indices = indices[
+                select(self.timing, *self.window_features(query, text, scores, indices))
+            ]
         windows = []
         for i in indices.tolist():
             source, w = divmod(i, len(GRID))

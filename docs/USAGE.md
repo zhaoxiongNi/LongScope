@@ -1,19 +1,5 @@
 # Running LongScope
 
-## First run on CPU
-
-Use Python 3.11 or newer from the repository root. The following commands work with the standard library.
-
-```sh
-python -m longscope demo
-python -m longscope calibrate examples/development.json
-python -m unittest discover -s tests -v
-```
-
-The first synthetic query has a small gap. Scoring five candidates moves the second one to the top. The second query bypasses scoring. The six synthetic calibration rows illustrate the file format and have no bearing on measured retrieval quality. Missing optional libraries cause explicit test skips.
-
-For the media tests, install `python -m pip install -e ".[media,http,hybrid]"`. The tests generate a two-second video, check exact retrieval and optional hybrid rankings, request the final second over ASGI, decode the MP4 and check invalid requests. With PyTorch and NumPy available, two CPU Gloo processes also compare GradCache gradients against direct backpropagation, including a 16/17 split. These checks require no model downloads.
-
 ## GPU setup
 
 Use a Linux CUDA environment with native BF16 support. The model recipe targets Python 3.12, PyTorch 2.9, Transformers 4.57.6 and FlashAttention 2.8.3. Install a matching CUDA build of PyTorch and torchvision first, then install compatible FlashAttention binaries or build locally. The tower trainer also needs DeepSpeed.
@@ -156,3 +142,25 @@ torchrun --standalone --nproc-per-node=2 -m longscope.tower.train \
 Run `without_conflict` in a separate output directory to mask the conflict logit. Joint 2048/512-dimensional InfoNCE uses differentiable cross-rank positive gathering and masks shared task, event or source IDs. Explicit negatives receive weight 2. GradCache replays microbatches with saved RNG state and checks embedding equality. Uneven tail ranks use count-weighted loss and zero-weight transport padding.
 
 This distribution uses a per-rank 3 GiB host LRU for frozen visual features. It preserves the visual grids and DeepStack outputs. The private persistent feature inventory and job scheduler are excluded. The trainer exports PEFT adapters after each epoch and requires a fresh output directory. It does not resume optimizer state for this separate tower run.
+
+## Temporal candidate selection
+
+The [selector](../longscope/temporal.py) ranks 20 windows by temporal quality and sends five to the reranker. Build a dense index with the frozen embedding model. Supply training intervals in seconds in `data/train.json`. Split source videos across training, calibration and evaluation.
+
+```json
+[{"split":"train","query":"A boat leaves the dock.","truth":["harbor",12.0,20.5]}]
+```
+
+```bash
+python -m longscope train-timing --catalog data/catalog.json --index gallery.npz \
+  --embedding models/Qwen3-VL-Embedding-2B --queries data/train.json --output timing.pt
+python -m longscope score-dev --catalog data/catalog.json --index gallery.npz \
+  --embedding models/Qwen3-VL-Embedding-2B --reranker models/reranker \
+  --timing timing.pt --queries data/dev.json --output scores.timing.local.json
+python -m longscope calibrate scores.timing.local.json --budget 0.5 > policy.json
+python -m longscope serve --catalog data/catalog.json --index gallery.npz \
+  --embedding models/Qwen3-VL-Embedding-2B --reranker models/reranker \
+  --timing timing.pt --policy policy.json
+```
+
+For a fine-tuned reranker, pass the same `--adapter` to `score-dev` and `serve`. Recalibrate the policy after switching checkpoints. Omit `--timing` for direct top-five retrieval.
