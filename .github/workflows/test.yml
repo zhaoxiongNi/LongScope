@@ -32,4 +32,5 @@ jobs:
           python -m unittest discover -s tests -v
           longscope calibrate examples/development.json --budget 0.5
           python examples/search.py --help
-          python results/verify.py
+          python -m longscope demo
+          python results/verify.py --help

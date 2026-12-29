@@ -48,3 +48,7 @@ Thumbs.db
 score*.local.json
 /policy.json
 /scores.json
+
+# Local experiment reports and private aggregates
+/results/*.json
+/docs/RESULTS.md

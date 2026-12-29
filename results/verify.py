@@ -1,5 +1,6 @@
-"""Check the published aggregate snapshot and recompute derived metrics."""
+"""Check a local aggregate snapshot and recompute derived metrics."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -97,7 +98,12 @@ def verify(data):
 
 
 def main():
-    path = Path(__file__).with_name("summary.json")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snapshot", nargs="?", type=Path, help="Local aggregate JSON file")
+    args = parser.parse_args()
+    path = args.snapshot or Path(__file__).with_name("summary.json")
+    if not path.is_file():
+        parser.error("Supply a local snapshot. Private aggregates are not distributed.")
     data = json.loads(path.read_bytes(), object_pairs_hook=unique_object)
     canonical = json.dumps(data, sort_keys=True, allow_nan=False).encode()
     check(hashlib.sha256(canonical).hexdigest() == SNAPSHOT_SHA256, "snapshot mismatch")
