@@ -1,5 +1,6 @@
 """Window geometry, score fusion and source-grouped development calibration."""
 
+from collections.abc import Callable, Iterable, Sequence
 from hashlib import sha256
 from math import floor, isfinite
 
@@ -12,7 +13,7 @@ GRID = tuple(
 ALPHAS = (0.0, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0)
 
 
-def interval(index, duration):
+def interval(index: int, duration: float) -> tuple[float, float]:
     if not 0 <= index < len(GRID) or not isfinite(duration) or duration <= 0:
         raise ValueError("Invalid window or duration")
     a, b = GRID[index]
@@ -20,7 +21,7 @@ def interval(index, duration):
     return a * duration / 24, duration if b == 24 else b * duration / 24
 
 
-def tiou(a, b):
+def tiou(a: Sequence[float], b: Sequence[float]) -> float:
     if not all(isfinite(x) for x in (*a, *b)) or not (
         0 <= a[0] < a[1] and 0 <= b[0] < b[1]
     ):
@@ -29,7 +30,7 @@ def tiou(a, b):
     return overlap / (max(a[1], b[1]) - min(a[0], b[0]))
 
 
-def gap(prior):
+def gap(prior: Sequence[float]) -> float:
     if (
         len(prior) != 5
         or not all(map(isfinite, prior))
@@ -39,7 +40,7 @@ def gap(prior):
     return float(prior[0]) - float(prior[1])
 
 
-def fuse(prior, delta, alpha):
+def fuse(prior: Sequence[float], delta: Sequence[float], alpha: float) -> int:
     gap(prior)
     if len(delta) != len(prior) or not isfinite(alpha) or alpha < 0:
         raise ValueError("Score count or fusion weight is invalid")
@@ -49,8 +50,15 @@ def fuse(prior, delta, alpha):
     return max(range(len(scores)), key=scores.__getitem__)
 
 
-def decide(prior, score, *, alpha, threshold, mode="cascade"):
-    """The score callback is lazy. A bypass performs no video decode or 7B work."""
+def decide(
+    prior: Sequence[float],
+    score: Callable[[], Iterable[float]],
+    *,
+    alpha: float,
+    threshold: float,
+    mode: str = "cascade",
+) -> dict:
+    """Route a query by retrieval margin and score candidates on demand."""
     margin = gap(prior)
     if mode not in ("coarse", "serial", "batch", "cascade"):
         raise ValueError("Unknown retrieval mode")
@@ -84,7 +92,7 @@ def fit(rows, budget):
     }
 
 
-def calibrate(rows, budget=0.5):
+def calibrate(rows: list[dict], budget: float = 0.5) -> dict:
     """Estimate out-of-fold hits and separately fit a deployment policy on all rows."""
     if not 0 <= budget <= 1:
         raise ValueError("Expected a call fraction from 0 to 1")
